@@ -61,7 +61,7 @@ export const TelemetryPanel: React.FC<TelemetryPanelProps> = ({ state, onOpenSci
   const isRing = state.rocheDisintegration > 0.72;
 
   return (
-    <aside className="glass-panel rounded-2xl p-4 w-full sm:w-[320px] max-h-[calc(100vh-12.5rem)] overflow-y-auto space-y-3.5 text-slate-100">
+    <aside className="glass-panel rounded-2xl p-3.5 w-full sm:w-[316px] max-h-full overflow-y-auto space-y-3 text-slate-100">
       {/* Habitability Header */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">

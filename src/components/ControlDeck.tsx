@@ -1,5 +1,5 @@
 import React from 'react';
-import { Moon, RotateCcw, Sun, Eclipse } from 'lucide-react';
+import { Moon, Mouse, RotateCcw, Sun, Eclipse } from 'lucide-react';
 import {
   MOON_DIST_DEFAULT_KM,
   MOON_DIST_MAX_KM,
@@ -228,8 +228,9 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
 
       {/* Bottom quick action strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-700/40 text-[11px] text-slate-400">
-        <div className="flex items-center gap-3">
-          <span>🖱️ 左键拖动旋转视角 · 滚轮缩放 · 右键平移</span>
+        <div className="flex items-center gap-1.5">
+          <Mouse className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span>左键拖动旋转视角 · 滚轮缩放 · 右键平移</span>
         </div>
         <div className="flex items-center gap-2">
           <button

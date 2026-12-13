@@ -82,7 +82,7 @@ describe('Planetary physics simulation model', () => {
     expect(closeMoon.regime).toBe('mega_tides');
   });
 
-  it('shatters the Moon into a planetary ring inside the Roche limit', () => {
+  it('shatters the Moon into a planetary ring inside the Roche limit while keeping 1 AU Earth temperate', () => {
     const state = computeSimulationState({
       sunDistanceAU: 1.0,
       moonDistanceKm: ROCHE_LIMIT_KM - 3500,
@@ -92,6 +92,10 @@ describe('Planetary physics simulation model', () => {
     expect(state.rocheDisintegration).toBeGreaterThan(0.85);
     expect(state.eclipseType).toBe('ring_shadow');
     expect(state.regime).toBe('roche_rings');
+    expect(state.surfaceTempC).toBeGreaterThan(5);
+    expect(state.iceCoverage).toBeLessThan(0.35);
+    expect(state.oceanLevel).toBeGreaterThan(0.9);
+    expect(state.volcanicActivity).toBeLessThan(0.15);
   });
 
   it('destabilizes axial tilt and changes eclipses when the Moon recedes far away', () => {

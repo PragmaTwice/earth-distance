@@ -140,13 +140,14 @@ export function computeSimulationState(rawParams: SimulationParams): SimulationS
   const tidalBulgeVisual = clamp(Math.log10(Math.max(1, totalTideRatio)) / 3.1, 0, 1);
 
   // 5. Tidal Heating & Volcanism
-  // Moderate tidal flexing starts below ~65,000 km and intensifies dramatically below 35,000 km
+  // Moderate tidal flexing starts below ~65,000 km and intensifies dramatically just outside the Roche limit,
+  // then subsides sharply once the Moon disperses into an axisymmetric ring.
   const closeMoonVolcanic =
-    smoothstep(65000, 20000, moonDistanceKm) * (1 - rocheDisintegration * 0.72);
+    smoothstep(65000, 20000, moonDistanceKm) * (1 - rocheDisintegration * 0.94);
   const tidalHeatingDeltaC = Math.pow(closeMoonVolcanic, 1.8) * 32;
 
-  // 6. Ring Shadow Cooling (equatorial sunlight blocked by dense Roche debris ring)
-  const ringShadowCoolingC = rocheDisintegration * 7.5;
+  // 6. Ring Shadow Cooling (equatorial ring casts a seasonal shadow band, gently cooling global mean by ~3°C)
+  const ringShadowCoolingC = rocheDisintegration * 3.0;
 
   // 7. Iterative Radiative-Climate Equilibrium Solver (Ice-Albedo + Greenhouse Feedback)
   // Start near an initial guess from irradiance so feedback converges smoothly without jarring jumps

@@ -7,6 +7,7 @@ import {
   EyeOff,
   Globe,
   Orbit,
+  PanelLeft,
   Pause,
   Play,
   SlidersHorizontal,
@@ -69,6 +70,7 @@ export default function App() {
   const [showGuides, setShowGuides] = useState<boolean>(true);
   const [hudHidden, setHudHidden] = useState<boolean>(false);
   const [audioOn, setAudioOn] = useState<boolean>(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
   const [scienceOpen, setScienceOpen] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -335,6 +337,16 @@ export default function App() {
               <div className="glass-panel rounded-xl p-1 flex items-center gap-0.5">
                 <button
                   type="button"
+                  onClick={() => setMobileDrawerOpen((v) => !v)}
+                  className={`lg:hidden p-1.5 rounded-lg transition-colors cursor-pointer ${
+                    mobileDrawerOpen ? 'text-sky-300 bg-sky-500/15' : 'text-slate-400 hover:text-white'
+                  }`}
+                  title="展开/收起左侧情景与任务面板"
+                >
+                  <PanelLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => setShowGuides((v) => !v)}
                   className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                     showGuides ? 'text-sky-300 bg-sky-500/15' : 'text-slate-400 hover:text-white'
@@ -374,11 +386,15 @@ export default function App() {
           </header>
 
           {/* MIDDLE AREA: Left Sidebar (Presets or Missions) + Open 3D Center + Right Telemetry */}
-          <div className="flex-1 flex items-start justify-between gap-3 min-h-0">
+          <div className="flex-1 flex items-stretch justify-between gap-3 min-h-0 overflow-hidden">
             {/* Left Drawer */}
-            <div className="pointer-events-auto hidden lg:block">
+            <div
+              className={`pointer-events-auto h-full flex items-start ${
+                mobileDrawerOpen ? 'block' : 'hidden lg:flex'
+              }`}
+            >
               {mode === 'sandbox' ? (
-                <aside className="glass-panel rounded-2xl p-3.5 w-[240px] max-h-[calc(100vh-12.5rem)] overflow-y-auto space-y-2.5">
+                <aside className="glass-panel rounded-2xl p-3.5 w-[240px] max-h-full overflow-y-auto space-y-2.5">
                   <div className="flex items-center justify-between px-0.5">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                       经典天文情景
@@ -426,7 +442,7 @@ export default function App() {
             </div>
 
             {/* Right Telemetry Panel */}
-            <div className="pointer-events-auto hidden md:block ml-auto">
+            <div className="pointer-events-auto hidden md:flex items-start h-full ml-auto">
               <TelemetryPanel state={simState} onOpenScience={() => setScienceOpen(true)} />
             </div>
           </div>

@@ -178,7 +178,7 @@ export const MISSIONS: MissionDefinition[] = [
   },
   {
     id: 'venus-warning',
-    title: '金星化：失控温室临界',
+    title: '金星化：失控温室',
     badge: '气候预警员',
     difficulty: '进阶',
     description:

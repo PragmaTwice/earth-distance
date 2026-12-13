@@ -29,7 +29,7 @@ export const MissionPanel: React.FC<MissionPanelProps> = ({
   const allPassed = objectiveResults.every((o) => o.passed);
 
   return (
-    <aside className="glass-panel rounded-2xl p-4 w-full sm:w-[300px] max-h-[calc(100vh-12.5rem)] overflow-y-auto space-y-3 text-slate-100">
+    <aside className="glass-panel rounded-2xl p-3.5 w-full sm:w-[296px] max-h-full overflow-y-auto space-y-3 text-slate-100">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
           <Award className="w-4 h-4 text-amber-400" />

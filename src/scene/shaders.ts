@@ -202,12 +202,16 @@ export const EARTH_FRAGMENT_SHADER = /* glsl */ `
     vec3 basaltCrust = vec3(0.11, 0.085, 0.08);
     surfaceCol = mix(surfaceCol, basaltCrust, smoothstep(0.15, 0.85, scorch) * 0.88);
 
-    // Animated glowing lava rivers & tidal volcanic fissures
+    // Animated glowing lava rivers & tidal volcanic fissures (seamless 2-octave rotated noise)
     float lavaPulse = 0.78 + 0.22 * sin(uTime * 2.4 + fissure * 18.0 + vLocalPos.x * 9.0);
     float tidalVolcBoost = mix(1.0, 1.45, tideAlign * uTidalBulge);
     float fissureMask = smoothstep(0.68 - uVolcanic * 0.42 - uMagma * 0.34, 0.88, fissure * tidalVolcBoost);
-    // At high magma coverage, former ocean basins fill with glowing magma lakes
-    float magmaBasin = smoothstep(0.45, 0.92, uMagma) * (1.0 - isLandBase) * (0.45 + 0.55 * noise2(vUv * 42.0 + uTime * 0.08));
+    // At high magma coverage, former ocean basins fill with organic flowing magma lakes
+    vec2 lavaCoord1 = vec2(vLocalPos.x * 9.5 + vLocalPos.z * 6.5, vLocalPos.y * 11.0 - vLocalPos.x * 5.0);
+    vec2 lavaCoord2 = vec2(vLocalPos.z * 19.0 - vLocalPos.y * 14.0, vLocalPos.x * 17.0 + vLocalPos.z * 12.0);
+    float lavaFlow = noise2(lavaCoord1 + vec2(uTime * 0.14, -uTime * 0.09)) * 0.65
+                   + noise2(lavaCoord2 - vec2(uTime * 0.18, uTime * 0.12)) * 0.35;
+    float magmaBasin = smoothstep(0.45, 0.92, uMagma) * (1.0 - isLandBase) * (0.42 + 0.58 * lavaFlow);
     float lavaGlow = clamp(max(fissureMask * max(uVolcanic, uMagma), magmaBasin), 0.0, 1.0);
 
     vec3 lavaColor = mix(vec3(0.92, 0.14, 0.02), vec3(1.0, 0.58, 0.10), smoothstep(0.25, 0.75, lavaGlow * lavaPulse));
