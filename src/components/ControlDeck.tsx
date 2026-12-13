@@ -1,5 +1,6 @@
 import React from 'react';
 import { Moon, Mouse, Mountain, Orbit, RotateCcw, Sun, Eclipse } from 'lucide-react';
+import { useI18n } from '../i18n';
 import {
   MOON_DIST_DEFAULT_KM,
   MOON_DIST_MAX_KM,
@@ -39,13 +40,6 @@ function logPercent(val: number, min: number, max: number): number {
   return (valueToLog(val, min, max) / SLIDER_MAX) * 100;
 }
 
-function formatMoonKm(km: number): string {
-  if (km >= 10000) {
-    return `${(km / 10000).toFixed(2)} 万 km`;
-  }
-  return `${Math.round(km).toLocaleString()} km`;
-}
-
 export const ControlDeck: React.FC<ControlDeckProps> = ({
   params,
   state,
@@ -55,11 +49,11 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
   onTriggerEclipse,
   onToggleSurface,
 }) => {
+  const { t } = useI18n();
   const isSurface = cameraView === 'surface';
   const sunSliderVal = valueToLog(params.sunDistanceAU, SUN_DIST_MIN_AU, SUN_DIST_MAX_AU);
   const moonSliderVal = valueToLog(params.moonDistanceKm, MOON_DIST_MIN_KM, MOON_DIST_MAX_KM);
 
-  // Track percentage landmarks for visual zones
   const hzStartPct = logPercent(0.91, SUN_DIST_MIN_AU, SUN_DIST_MAX_AU);
   const hzEndPct = logPercent(1.24, SUN_DIST_MIN_AU, SUN_DIST_MAX_AU);
   const rochePct = logPercent(ROCHE_LIMIT_KM, MOON_DIST_MIN_KM, MOON_DIST_MAX_KM);
@@ -87,21 +81,23 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
         {/* Sun-Earth Distance Slider */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-amber-500/15 text-amber-400 border border-amber-400/25">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-amber-500/15 text-amber-400 border border-amber-400/25 shrink-0">
                 <Sun className="w-3.5 h-3.5" />
               </span>
-              <span className="text-xs sm:text-sm font-semibold text-slate-100">日地距离</span>
-              <span className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/20 hidden sm:inline">
-                宜居带 0.91–1.24 AU
+              <span className="text-xs sm:text-sm font-semibold text-slate-100 whitespace-nowrap">
+                {t.sunDistanceLabel}
+              </span>
+              <span className="text-[10.5px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/20 hidden sm:inline truncate">
+                {t.habitableZoneTag}
               </span>
             </div>
-            <div className="text-right">
+            <div className="text-right shrink-0">
               <span className="text-sm font-mono font-bold text-amber-300">
                 {params.sunDistanceAU.toFixed(2)} AU
               </span>
               <span className="text-[11px] text-slate-400 ml-1.5">
-                ({state.sunDistanceMillionKm.toFixed(0)} 百万 km)
+                ({t.millionKm(state.sunDistanceMillionKm.toFixed(0))})
               </span>
             </div>
           </div>
@@ -109,7 +105,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
           <div className="relative pt-1 pb-4">
             <input
               type="range"
-              aria-label="日地距离"
+              aria-label={t.sunDistanceLabel}
               min={0}
               max={SLIDER_MAX}
               value={sunSliderVal}
@@ -126,19 +122,18 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                 } as React.CSSProperties
               }
             />
-            {/* Tick marks */}
             <div className="relative h-3 mt-1 text-[10px] text-slate-400 select-none">
               {[
-                { label: '水星', val: 0.39 },
-                { label: '金星', val: 0.72 },
-                { label: '现代地球', val: 1.0, highlight: true },
-                { label: '火星', val: 1.52 },
-                { label: '3.2 AU', val: 3.15 },
+                { label: t.sunTicks.mercury, val: 0.39 },
+                { label: t.sunTicks.venus, val: 0.72 },
+                { label: t.sunTicks.modernEarth, val: 1.0, highlight: true },
+                { label: t.sunTicks.mars, val: 1.52 },
+                { label: t.sunTicks.far, val: 3.15 },
               ].map((tick) => {
                 const left = logPercent(tick.val, SUN_DIST_MIN_AU, SUN_DIST_MAX_AU);
                 return (
                   <button
-                    key={tick.label}
+                    key={tick.val}
                     type="button"
                     onClick={() => onChange({ ...params, sunDistanceAU: tick.val })}
                     style={{ left: `${left}%` }}
@@ -157,20 +152,22 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
         {/* Earth-Moon Distance Slider */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-400/25">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-400/25 shrink-0">
                 <Moon className="w-3.5 h-3.5" />
               </span>
-              <span className="text-xs sm:text-sm font-semibold text-slate-100">地月距离</span>
+              <span className="text-xs sm:text-sm font-semibold text-slate-100 whitespace-nowrap">
+                {t.moonDistanceLabel}
+              </span>
               {state.isWithinRocheLimit && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/35 animate-pulse font-medium">
-                  洛希极限内!
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/35 animate-pulse font-medium truncate">
+                  {t.insideRocheBadge}
                 </span>
               )}
             </div>
-            <div className="text-right">
+            <div className="text-right shrink-0">
               <span className="text-sm font-mono font-bold text-sky-300">
-                {formatMoonKm(params.moonDistanceKm)}
+                {t.formatMoonKm(params.moonDistanceKm)}
               </span>
               <span className="text-[11px] text-slate-400 ml-1.5">
                 ({state.moonDistanceLD.toFixed(2)} LD)
@@ -181,7 +178,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
           <div className="relative pt-1 pb-4">
             <input
               type="range"
-              aria-label="地月距离"
+              aria-label={t.moonDistanceLabel}
               min={0}
               max={SLIDER_MAX}
               value={moonSliderVal}
@@ -200,18 +197,17 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                 } as React.CSSProperties
               }
             />
-            {/* Tick marks */}
             <div className="relative h-3 mt-1 text-[10px] text-slate-400 select-none">
               {[
-                { label: '洛希极限', val: ROCHE_LIMIT_KM, danger: true },
-                { label: '巨潮', val: 52000 },
-                { label: '现代月球', val: MOON_DIST_DEFAULT_KM, highlight: true },
-                { label: '失稳区', val: 980000 },
+                { label: t.moonTicks.roche, val: ROCHE_LIMIT_KM, danger: true },
+                { label: t.moonTicks.megatides, val: 52000 },
+                { label: t.moonTicks.modernMoon, val: MOON_DIST_DEFAULT_KM, highlight: true },
+                { label: t.moonTicks.unstable, val: 980000 },
               ].map((tick) => {
                 const left = logPercent(tick.val, MOON_DIST_MIN_KM, MOON_DIST_MAX_KM);
                 return (
                   <button
-                    key={tick.label}
+                    key={tick.val}
                     type="button"
                     onClick={() => onChange({ ...params, moonDistanceKm: tick.val })}
                     style={{ left: `${left}%` }}
@@ -236,11 +232,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-700/40 text-[11px] text-slate-400">
         <div className="flex items-center gap-1.5">
           <Mouse className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span>
-            {isSurface
-              ? '海滨小镇视角 · 拖动环视海湾/高山/日月 · 滚轮拉远返回太空'
-              : '左键拖动旋转 · 滚轮放大靠近地球可直接降落海滨小镇'}
-          </span>
+          <span>{isSurface ? t.hintSurface : t.hintSpace}</span>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -253,21 +245,17 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
             }`}
           >
             {isSurface ? <Orbit className="w-3.5 h-3.5" /> : <Mountain className="w-3.5 h-3.5" />}
-            {isSurface ? '返回太空视角' : '降落海滨小镇'}
+            {isSurface ? t.btnReturnSpace : t.btnLandCoast}
           </button>
           <button
             type="button"
             onClick={onTriggerEclipse}
             disabled={state.rocheDisintegration > 0.65}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/12 hover:bg-amber-500/22 text-amber-200 border border-amber-400/25 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            title={
-              isSurface
-                ? '将月球移至太阳正前方，在海滨小镇实时观看日全食/日环食'
-                : '将月球精准对准日地连线，实时观看月影扫过地球表面'
-            }
+            title={isSurface ? t.btnSurfaceEclipseTitle : t.btnSpaceEclipseTitle}
           >
             <Eclipse className="w-3.5 h-3.5" />
-            {isSurface ? '观看天空日食' : '演示日食投影'}
+            {isSurface ? t.btnSurfaceEclipse : t.btnSpaceEclipse}
           </button>
           <button
             type="button"
@@ -275,7 +263,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-600/40 transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
-            重置现代地球
+            {t.btnResetEarth}
           </button>
         </div>
       </div>

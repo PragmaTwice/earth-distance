@@ -115,7 +115,7 @@ interface SmoothVisualState {
 
 export interface EarthSceneCallbacks {
   onViewModeChange?: (mode: CameraViewMode) => void;
-  onTransitionOverlay?: (opacity: number, label: string | null) => void;
+  onTransitionOverlay?: (opacity: number, targetLayer: 'surface' | 'space' | null) => void;
 }
 
 interface DebrisParticle {
@@ -195,7 +195,7 @@ export class EarthSystemScene {
   private transitionProgress = 0;
   private pendingLayer: 'space' | 'surface' = 'space';
   private pendingSpaceView: CameraViewMode = 'earth';
-  private transitionLabel: string | null = null;
+  private transitionTarget: 'surface' | 'space' | null = null;
   private autoZoomCooldown = 0;
 
   // Reusable temp math objects (zero per-frame GC churn)
@@ -694,7 +694,7 @@ export class EarthSystemScene {
     this.pendingSpaceView = spaceMode;
     this.transitionStage = 'fade_in';
     this.transitionProgress = 0;
-    this.transitionLabel = targetLayer === 'surface' ? '正在穿越大气层 · 降落海滨小镇...' : '正在升空离开地表 · 返回太空视角...';
+    this.transitionTarget = targetLayer;
     this.autoZoomCooldown = 1.4;
 
     if (targetLayer === 'surface') {
@@ -795,7 +795,7 @@ export class EarthSystemScene {
     // Handle Space <-> Surface atmospheric dive fade transition
     if (this.transitionStage === 'fade_in') {
       this.transitionProgress = Math.min(1, this.transitionProgress + dt * 2.8);
-      this.callbacks.onTransitionOverlay?.(this.transitionProgress, this.transitionLabel);
+      this.callbacks.onTransitionOverlay?.(this.transitionProgress, this.transitionTarget);
       if (this.transitionProgress >= 1) {
         this.activeLayer = this.pendingLayer;
         if (this.activeLayer === 'surface') {
@@ -813,11 +813,11 @@ export class EarthSystemScene {
       this.transitionProgress = Math.max(0, this.transitionProgress - dt * 2.5);
       this.callbacks.onTransitionOverlay?.(
         this.transitionProgress,
-        this.transitionProgress > 0.15 ? this.transitionLabel : null
+        this.transitionProgress > 0.15 ? this.transitionTarget : null
       );
       if (this.transitionProgress <= 0) {
         this.transitionStage = 'idle';
-        this.transitionLabel = null;
+        this.transitionTarget = null;
         this.callbacks.onTransitionOverlay?.(0, null);
       }
     }

@@ -115,4 +115,19 @@ describe('Planetary physics simulation model', () => {
     expect(chaoticState.axialChaos).toBeGreaterThan(0.85);
     expect(chaoticState.regime).toBe('chaotic_axis');
   });
+
+  it('produces localized English and Chinese narratives cleanly', () => {
+    const enState = computeSimulationState(
+      { sunDistanceAU: SUN_DIST_DEFAULT_AU, moonDistanceKm: MOON_DIST_DEFAULT_KM },
+      'en'
+    );
+    const zhState = computeSimulationState(
+      { sunDistanceAU: SUN_DIST_DEFAULT_AU, moonDistanceKm: MOON_DIST_DEFAULT_KM },
+      'zh'
+    );
+
+    expect(enState.regimeLabel).toBe('Goldilocks Earth');
+    expect(zhState.regimeLabel).toBe('黄金宜居地球');
+    expect(enState.headline).toMatch(/[A-Za-z]/);
+  });
 });

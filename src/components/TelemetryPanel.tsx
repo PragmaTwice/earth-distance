@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   AlertTriangle,
+  Clock,
   Compass,
   Droplets,
   Flame,
@@ -9,9 +10,9 @@ import {
   Sun,
   Thermometer,
   Waves,
-  Clock,
 } from 'lucide-react';
-import { EclipseType, SimulationState } from '../simulation/physics';
+import { useI18n } from '../i18n';
+import { SimulationState } from '../simulation/physics';
 
 interface TelemetryPanelProps {
   state: SimulationState;
@@ -21,26 +22,6 @@ interface TelemetryPanelProps {
 function formatTemp(c: number): string {
   const sign = c > 0 ? '+' : '';
   return `${sign}${c.toFixed(1)}°C`;
-}
-
-function formatTide(meters: number, isRing: boolean): string {
-  if (isRing) return '环带分散 (<1m)';
-  if (meters >= 1000) return `${(meters / 1000).toFixed(2)} km`;
-  if (meters >= 10) return `${Math.round(meters)} m`;
-  return `${meters.toFixed(1)} m`;
-}
-
-function formatEclipse(type: EclipseType): string {
-  switch (type) {
-    case 'total':
-      return '日全食';
-    case 'annular':
-      return '日环食';
-    case 'transit':
-      return '微小凌日';
-    case 'ring_shadow':
-      return '行星环日影';
-  }
 }
 
 function habitabilityColor(score: number): string {
@@ -58,25 +39,43 @@ function habitabilityBarBg(score: number): string {
 }
 
 export const TelemetryPanel: React.FC<TelemetryPanelProps> = ({ state, onOpenScience }) => {
+  const { t } = useI18n();
   const isRing = state.rocheDisintegration > 0.72;
+
+  const tideDisplay = isRing
+    ? t.metricTideRing
+    : state.coastalTideMeters >= 1000
+    ? `${(state.coastalTideMeters / 1000).toFixed(2)} km`
+    : state.coastalTideMeters >= 10
+    ? `${Math.round(state.coastalTideMeters)} m`
+    : `${state.coastalTideMeters.toFixed(1)} m`;
+
+  const moonDaysStr =
+    state.moonOrbitPeriodDays < 10
+      ? state.moonOrbitPeriodDays.toFixed(1)
+      : String(Math.round(state.moonOrbitPeriodDays));
 
   return (
     <aside className="glass-panel rounded-2xl p-3.5 w-full sm:w-[316px] max-h-full overflow-y-auto space-y-3 text-slate-100">
       {/* Habitability Header */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-[11px] uppercase tracking-wider text-slate-400">地球环境遥测</div>
-            <div className="text-base font-bold text-white flex items-center gap-1.5">
-              {state.regimeLabel}
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[11px] uppercase tracking-wider text-slate-400">
+              {t.telemetryTitle}
             </div>
+            <div className="text-base font-bold text-white truncate">{state.regimeLabel}</div>
           </div>
-          <div className="text-right">
-            <div className={`text-2xl font-mono font-extrabold leading-none ${habitabilityColor(state.habitabilityScore)}`}>
+          <div className="text-right shrink-0">
+            <div
+              className={`text-2xl font-mono font-extrabold leading-none ${habitabilityColor(
+                state.habitabilityScore
+              )}`}
+            >
               {state.habitabilityScore}
               <span className="text-xs font-normal text-slate-400 ml-0.5">/100</span>
             </div>
-            <div className="text-[10px] text-slate-400 mt-0.5">宜居指数</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">{t.habitabilityLabel}</div>
           </div>
         </div>
 
@@ -89,9 +88,9 @@ export const TelemetryPanel: React.FC<TelemetryPanelProps> = ({ state, onOpenSci
           />
         </div>
 
-        <div className="flex items-center justify-between text-[11px]">
-          <span className="text-slate-300 font-medium">{state.biosphereLabel}</span>
-          <span className="text-slate-400">反照率 {state.bondAlbedo.toFixed(2)}</span>
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <span className="text-slate-300 font-medium truncate">{state.biosphereLabel}</span>
+          <span className="text-slate-400 shrink-0">{t.albedoLabel(state.bondAlbedo.toFixed(2))}</span>
         </div>
       </div>
 
@@ -99,49 +98,56 @@ export const TelemetryPanel: React.FC<TelemetryPanelProps> = ({ state, onOpenSci
       <div className="grid grid-cols-2 gap-2">
         <MetricCard
           icon={<Thermometer className="w-3.5 h-3.5 text-amber-300" />}
-          label="地表均温"
+          label={t.metricTemp}
           value={formatTemp(state.surfaceTempC)}
-          sub={`温室 +${Math.round(state.greenhouseDeltaC)}°C`}
+          sub={t.metricGreenhouse(Math.round(state.greenhouseDeltaC))}
           highlight={state.surfaceTempC > 60 || state.surfaceTempC < -20}
         />
         <MetricCard
           icon={<Waves className="w-3.5 h-3.5 text-cyan-300" />}
-          label="沿海潮差"
-          value={formatTide(state.coastalTideMeters, isRing)}
-          sub={isRing ? '洛希瓦解态' : `${state.totalTideRatio.toFixed(1)}× 现代潮汐`}
+          label={t.metricTide}
+          value={tideDisplay}
+          sub={isRing ? t.metricTideRingSub : t.metricTideRatio(state.totalTideRatio.toFixed(1))}
           highlight={state.coastalTideMeters > 30}
         />
         <MetricCard
           icon={<Sun className="w-3.5 h-3.5 text-yellow-300" />}
-          label="太阳辐射"
+          label={t.metricIrradiance}
           value={`${Math.round(state.solarIrradianceWm2)} W/m²`}
-          sub={`${Math.round((state.solarIrradianceWm2 / 1361) * 100)}% 地球常数`}
+          sub={t.metricSolarConst(Math.round((state.solarIrradianceWm2 / 1361) * 100))}
         />
         <MetricCard
           icon={<Clock className="w-3.5 h-3.5 text-indigo-300" />}
-          label="公转与月期"
-          value={`${Math.round(state.yearLengthDays)} 天/年`}
+          label={t.metricOrbit}
+          value={t.metricYearDays(Math.round(state.yearLengthDays))}
           sub={
             isRing
-              ? `星环公转 · 日长 ${state.dayLengthHours.toFixed(0)}h`
-              : `月期 ${state.moonOrbitPeriodDays < 10 ? state.moonOrbitPeriodDays.toFixed(1) : Math.round(state.moonOrbitPeriodDays)}天 · 日${state.dayLengthHours.toFixed(0)}h`
+              ? t.metricRingDaySub(state.dayLengthHours.toFixed(0))
+              : t.metricMoonDaySub(moonDaysStr, state.dayLengthHours.toFixed(0))
           }
         />
         <MetricCard
           icon={<Compass className="w-3.5 h-3.5 text-violet-300" />}
-          label="地轴稳定性"
-          value={state.axialChaos > 0.35 ? `混沌 ±${Math.round(state.axialChaos * 34)}°` : '稳定 23.4°'}
-          sub={state.axialChaos > 0.35 ? '四季剧烈震荡' : '月球引力锚定'}
+          label={t.metricAxis}
+          value={
+            state.axialChaos > 0.35
+              ? t.metricAxisChaotic(Math.round(state.axialChaos * 34))
+              : t.metricAxisStable
+          }
+          sub={state.axialChaos > 0.35 ? t.metricAxisChaoticSub : t.metricAxisStableSub}
           highlight={state.axialChaos > 0.35}
         />
         <MetricCard
           icon={<Sparkles className="w-3.5 h-3.5 text-sky-300" />}
-          label="日食奇观"
-          value={formatEclipse(state.eclipseType)}
+          label={t.metricEclipse}
+          value={t.eclipseNames[state.eclipseType]}
           sub={
             isRing
-              ? '赤道环影'
-              : `日${state.sunAngularDeg.toFixed(2)}° / 月${state.moonAngularDeg.toFixed(2)}°`
+              ? t.metricEclipseRingSub
+              : t.metricEclipseAngles(
+                  state.sunAngularDeg.toFixed(2),
+                  state.moonAngularDeg.toFixed(2)
+                )
           }
         />
       </div>
@@ -150,19 +156,19 @@ export const TelemetryPanel: React.FC<TelemetryPanelProps> = ({ state, onOpenSci
       <div className="bg-slate-900/60 rounded-xl p-2.5 border border-slate-700/40 space-y-1.5">
         <MiniBar
           icon={<Droplets className="w-3 h-3 text-sky-400" />}
-          label="液态海洋"
+          label={t.barOcean}
           value={state.oceanLevel * (1 - state.iceCoverage * 0.92)}
           color="bg-sky-400"
         />
         <MiniBar
           icon={<Snowflake className="w-3 h-3 text-cyan-200" />}
-          label="冰雪覆盖"
+          label={t.barIce}
           value={state.iceCoverage}
           color="bg-cyan-200"
         />
         <MiniBar
           icon={<Flame className="w-3 h-3 text-orange-400" />}
-          label="火山/熔岩"
+          label={t.barVolcano}
           value={Math.max(state.volcanicActivity, state.magmaCoverage)}
           color="bg-gradient-to-r from-orange-500 to-rose-500"
         />
@@ -187,14 +193,14 @@ export const TelemetryPanel: React.FC<TelemetryPanelProps> = ({ state, onOpenSci
       <div className="bg-slate-900/75 rounded-xl p-3 border border-sky-500/20 space-y-1.5">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-semibold text-sky-300 uppercase tracking-wider">
-            实时科学解读
+            {t.commentaryTitle}
           </span>
           <button
             type="button"
             onClick={onOpenScience}
             className="text-[11px] text-sky-400 hover:text-sky-200 underline underline-offset-2 cursor-pointer"
           >
-            查看公式百科
+            {t.openScienceBtn}
           </button>
         </div>
         <p className="text-xs font-semibold text-slate-100 leading-snug">{state.headline}</p>
@@ -215,14 +221,12 @@ interface MetricCardProps {
 const MetricCard: React.FC<MetricCardProps> = ({ icon, label, value, sub, highlight }) => (
   <div
     className={`rounded-xl p-2.5 border transition-colors ${
-      highlight
-        ? 'bg-rose-950/35 border-rose-500/35'
-        : 'bg-slate-900/65 border-slate-700/45'
+      highlight ? 'bg-rose-950/35 border-rose-500/35' : 'bg-slate-900/65 border-slate-700/45'
     }`}
   >
     <div className="flex items-center gap-1.5 text-[10.5px] text-slate-400 mb-0.5">
       {icon}
-      <span>{label}</span>
+      <span className="truncate">{label}</span>
     </div>
     <div className="text-xs sm:text-[13px] font-mono font-bold text-white truncate">{value}</div>
     <div className="text-[10px] text-slate-400 truncate mt-0.5">{sub}</div>
@@ -240,9 +244,9 @@ const MiniBar: React.FC<MiniBarProps> = ({ icon, label, value, color }) => {
   const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
   return (
     <div className="flex items-center gap-2 text-[11px]">
-      <div className="flex items-center gap-1 w-20 text-slate-300 shrink-0">
+      <div className="flex items-center gap-1 w-24 text-slate-300 shrink-0">
         {icon}
-        <span>{label}</span>
+        <span className="truncate">{label}</span>
       </div>
       <div className="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden">
         <div

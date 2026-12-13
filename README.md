@@ -1,44 +1,52 @@
-# 日地月引力学堂 (Earth Distance 3D)
+# Earth Distance 3D
 
-一款基于 **Three.js + React + TypeScript + Tailwind CSS + Vite** 打造的 3D 天文科普与互动探索网页游戏。玩家可实时调节 **日地距离 (0.25–3.20 AU)** 与 **地月距离 (1.2 万–120 万 km)**，直观观察地球在气候、海洋、潮汐、地质、大气与轨道几何方面的生动演变。
+An interactive 3D educational web game built with **Three.js, React, TypeScript, Tailwind CSS, and Vite**. Adjust the **Sun–Earth distance (`0.25–3.20 AU`)** and **Earth–Moon distance (`12,000–1,200,000 km`)** in real time to experience how orbital mechanics reshape Earth's climate, oceans, tides, geology, atmosphere, and sky—both from **space** and from a **ground-level 3D coastal town**.
 
-## 核心特性
+## Features
 
-- **真实天体物理模拟引擎** (`src/simulation/physics.ts`)
-  - 太阳辐射平方反比律 ($S = S_0 / d^2$) 与开普勒第三定律公转周期
-  - 冰雪反照率正反馈（冰期 → 雪球地球）与水汽失控温室正反馈（金星化）
-  - 潮汐力立方反比律 ($F_{\text{tide}} \propto M / r^3$)、超级海啸与潮汐火山加热
-  - 流体洛希极限 ($d_{\text{Roche}} \approx 18,470\text{ km}$) 月球解体与行星环阴影
-  - 月球对地球 $23.4^\circ$ 黄赤交角的引力稳定作用，以及日全食/日环食视角几何
-- **高拟真 3D 实时渲染** (`src/scene/`)
-  - 100% 离线程序化生成的无缝 3D 球面大陆地形、海洋深度、云层、夜面人类文明城市灯光与月面陨石坑纹理
-  - 自定义 GLSL 着色器：动态植被/沙漠/冰盖演变、潮汐椭球海水壳层与岸线巨浪泡沫、发光熔岩裂谷与岩浆海、实时日食本影/半影与行星环投影、瑞利大气散射光晕、太阳风大气剥蚀粒子尾流
-  - **四种交互相机视角**：`地表小镇`（海滨全景第一人称/环视视角）、`地球特写`、`地月全景`、`日地全景`（含绿色宜居带参考环）
-- **地表海滨小镇全景视角** (`src/scene/CoastalSurfaceScene.ts`, `src/scene/surfaceShaders.ts`)
-  - 可点击 `地表小镇` / `降落海滨小镇` 按钮，或在 `地球特写` 视角下直接**鼠标滚轮拉近地球**穿越大气层降落到海滨小镇，滚轮拉远即可平滑升空返回太空。
-  - 场景同时涵盖海湾、木栈道与帆船、红白灯塔、依山小镇、松林与高山火山，以及天空中的太阳、月球与洛希行星环带：
-    - 太阳与月球在天空中的真实相对视角随距离变化（巨月悬空、灼日蔽空或冷星微光）；
-    - 超级潮汐下百米级巨浪淹没栈道与岸线；雪球地球下海湾封冻、漫天飞雪与白雪屋顶；失控温室下海湾蒸干、帆船搁浅与金星琥珀天穹；熔岩炼狱下火山喷发与岩浆海湾；洛希极限内天际横贯璀璨行星环带与流星雨；
-    - 支持在地表直接点击 `观看天空日食` 欣赏天空渐暗、星辰浮现与日全食/日环食奇观。
-- **教育展示 + 轻度游戏化 (Gameplay)**
-  - **8 个经典天文情景预设**：现代地球、雪球地球、失控温室、熔岩炼狱、远古巨潮、洛希光环、失去月球、日全食奇观
-  - **6 个互动科学挑战任务**（实时目标校验、科学提示、通关勋章与原理解析）
-  - **实时科学解读 + 天体物理公式百科 + 可选程序化太空环境音效**
+### Real-Time Planetary Physics Engine (`src/simulation/physics.ts`)
+- **Solar Radiative Balance & Climate Feedbacks**: Inverse-square solar flux ($S = S_0 / d^2$), Stefan–Boltzmann equilibrium temperature, **ice-albedo positive feedback** (Ice Age → Snowball Earth), and **water-vapor runaway greenhouse** (Venusian boil-off → Molten Inferno).
+- **Tidal Mechanics & Roche Limit**: Inverse-cube tidal scaling ($F_{\text{tide}} \propto M / r^3$), mega-tides, tidal volcanic heating, and lunar disintegration inside the fluid **Roche limit** ($\approx 18,470\text{ km}$).
+- **Orbital Geometry & Axial Stability**: Keplerian orbital periods, lunar gravitational stabilization of Earth's $23.4^\circ$ axial tilt (chaotic obliquity swings when the Moon recedes too far), and solar eclipse classification (**Total**, **Annular**, **Transit**, or **Ring Shadow**).
 
-## 开发与运行
+### Dual-Scale 3D Visuals & Custom GLSL Shaders (`src/scene/`)
+- **Space View** (`Earth Focus`, `Earth–Moon`, `Solar System` with Habitable Zone ring):
+  - 100% procedural, zero-asset seamless spherical Earth continents, mountain relief, ocean bathymetry, swirling cloud layers, night-side human city lights, and cratered lunar regolith.
+  - Dynamic polar ice sheets, desiccated seabeds, glowing magma fissures, a physically deforming 3D tidal ocean ellipsoid, atmospheric Rayleigh scattering halo, solar-wind atmospheric escape tail, real-time lunar eclipse umbra/penumbra, and a multi-band Saturn-like planetary ring with 950 orbiting 3D rocky debris shards.
+- **Coastal Town Surface View** (`Coastal Town` — click the camera button or simply **scroll-zoom close to Earth** to descend through the atmosphere):
+  - Panoramic 3D seaside bay featuring terraced coastal cottages, a red-and-white headland lighthouse, wooden harbor pier, bobbing sailboats, pine forests, and an alpine mountain range with a volcano cone.
+  - True relative angular sizes for the **Sun** and **Moon** in the sky, sweeping **Roche planetary ring arch** with Earth's shadow notch and meteor streaks, surging **mega-tide waves** flooding the pier, **frozen sea ice & snowfall** in Snowball Earth, **dried seabeds & stranded boats** in Runaway Greenhouse, **lava rivers & ash plumes** in Molten Inferno, and live **Total / Annular Solar Eclipses** darkening the town sky into starry twilight.
 
-本项目使用 Node.js（通过 `fnm` 管理）和现代前端工具链开发：
+### Educational Showcase, Gameplay & Bilingual UI (EN / 中文)
+- **8 One-Click Scenarios**: Modern Earth, Snowball Earth, Runaway Greenhouse, Molten Inferno, Ancient Mega-Tides, Roche Limit Rings, Lost Moon, and Total Solar Eclipse.
+- **6 Interactive Science Missions**: Live objective checklists, optional hints, badge unlocks, and astrophysical debriefs.
+- **Live Telemetry & Astrophysics Reference**: Real-time habitability gauge, physical metrics, dynamic scientific commentary, formula encyclopedia modal, optional procedural Web Audio space ambience, and built-in **English / 简体中文** i18n switcher.
+
+## Getting Started
+
+Requires Node.js (v20+ recommended).
 
 ```bash
-# 安装依赖
+# Install dependencies
 npm install
 
-# 启动本地开发服务器
+# Start development server
 npm run dev
 
-# 运行物理模型单元测试
+# Run physics simulation unit tests
 npm test
 
-# 类型检查与生产构建
+# Type-check and build for production
 npm run build
+```
+
+## Project Structure
+
+```text
+src/
+├── audio/           # Optional procedural Web Audio space ambience & SFX
+├── components/      # ControlDeck, TelemetryPanel, MissionPanel, ScienceModal
+├── i18n/            # Bilingual (English / Simplified Chinese) context & strings
+├── scene/           # Three.js space & coastal surface scenes, GLSL shaders, procedural textures
+└── simulation/      # Deterministic planetary physics model, presets, missions, & unit tests
 ```
