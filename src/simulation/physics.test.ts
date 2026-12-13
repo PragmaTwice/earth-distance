@@ -96,6 +96,8 @@ describe('Planetary physics simulation model', () => {
     expect(state.iceCoverage).toBeLessThan(0.35);
     expect(state.oceanLevel).toBeGreaterThan(0.9);
     expect(state.volcanicActivity).toBeLessThan(0.15);
+    expect(state.coastalTideMeters).toBeLessThan(1.5);
+    expect(state.tidalBulgeVisual).toBeLessThan(0.05);
   });
 
   it('destabilizes axial tilt and changes eclipses when the Moon recedes far away', () => {

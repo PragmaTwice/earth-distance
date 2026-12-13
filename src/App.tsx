@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   Globe,
+  Mountain,
   Orbit,
   PanelLeft,
   Pause,
@@ -45,6 +46,7 @@ const TIME_SPEEDS = [
 ];
 
 const CAMERA_MODES: Array<{ id: CameraViewMode; label: string; icon: React.ReactNode }> = [
+  { id: 'surface', label: '地表小镇', icon: <Mountain className="w-3.5 h-3.5" /> },
   { id: 'earth', label: '地球特写', icon: <Globe className="w-3.5 h-3.5" /> },
   { id: 'earth-moon', label: '地月全景', icon: <Orbit className="w-3.5 h-3.5" /> },
   { id: 'solar', label: '日地全景', icon: <Sun className="w-3.5 h-3.5" /> },
@@ -73,6 +75,10 @@ export default function App() {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
   const [scienceOpen, setScienceOpen] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [transitionVeil, setTransitionVeil] = useState<{ opacity: number; label: string | null }>({
+    opacity: 0,
+    label: null,
+  });
 
   const simState = useMemo(() => computeSimulationState(params), [params]);
 
@@ -85,7 +91,17 @@ export default function App() {
       sunDistanceAU: SUN_DIST_DEFAULT_AU,
       moonDistanceKm: MOON_DIST_DEFAULT_KM,
     });
-    const earthScene = new EarthSystemScene(container, initial);
+    const earthScene = new EarthSystemScene(container, initial, {
+      onViewModeChange: (nextMode) => {
+        setCameraView(nextMode);
+        if (nextMode === 'surface') {
+          setToast('已降落至地球海滨小镇：试着拖动滑杆观察海洋、高山与日月变化！');
+        }
+      },
+      onTransitionOverlay: (opacity, label) => {
+        setTransitionVeil({ opacity, label });
+      },
+    });
     sceneRef.current = earthScene;
 
     const soundscape = new CosmosSoundscape();
@@ -147,17 +163,29 @@ export default function App() {
   const handleSelectPreset = (preset: PresetScenario) => {
     setParams({ ...preset.params });
     setActivePresetId(preset.id);
-    setCameraView(preset.recommendedCamera);
-    sceneRef.current?.setCameraView(preset.recommendedCamera);
+    // Keep the user inside the Coastal Town if they are already exploring Earth from the ground!
+    if (cameraView !== 'surface') {
+      setCameraView(preset.recommendedCamera);
+      sceneRef.current?.setCameraView(preset.recommendedCamera);
+    }
     if (preset.alignEclipse) {
       sceneRef.current?.alignSolarEclipse();
-      setToast('已对准日食几何位置：注意观察月球本影扫过地球！');
+      setToast(
+        cameraView === 'surface'
+          ? '海滨日食时刻：抬头观察月球缓缓遮蔽太阳、天空渐暗！'
+          : '已对准日食几何位置：注意观察月球本影扫过地球！'
+      );
     }
   };
 
   const handleCameraChange = (view: CameraViewMode) => {
     setCameraView(view);
     sceneRef.current?.setCameraView(view);
+  };
+
+  const handleToggleSurface = () => {
+    const next: CameraViewMode = cameraView === 'surface' ? 'earth' : 'surface';
+    handleCameraChange(next);
   };
 
   const handleSwitchMode = (nextMode: AppMode) => {
@@ -193,9 +221,15 @@ export default function App() {
 
   const handleTriggerEclipse = () => {
     if (simState.rocheDisintegration > 0.65) return;
-    setCameraView('earth');
+    if (cameraView !== 'surface') {
+      setCameraView('earth');
+    }
     sceneRef.current?.alignSolarEclipse();
-    setToast('正在将月球移入日地连线，观看实时日食投影...');
+    setToast(
+      cameraView === 'surface'
+        ? '月球正滑过海湾上空的太阳，请欣赏地表日食天象！'
+        : '正在将月球移入日地连线，观看实时日食投影...'
+    );
   };
 
   const handleToggleAudio = () => {
@@ -208,6 +242,30 @@ export default function App() {
     <div className="relative w-screen h-screen overflow-hidden bg-[#02050c]">
       {/* Full-screen 3D WebGL Canvas */}
       <div ref={mountRef} className="fixed inset-0 z-0 cursor-grab active:cursor-grabbing" />
+
+      {/* Atmospheric Entry / Launch Transition Veil */}
+      {transitionVeil.opacity > 0.005 && (
+        <div
+          className="fixed inset-0 z-30 pointer-events-none flex items-center justify-center transition-none"
+          style={{
+            opacity: transitionVeil.opacity,
+            background:
+              simState.magmaCoverage > 0.45
+                ? 'radial-gradient(circle, rgba(255,140,60,0.88), rgba(65,12,8,0.96))'
+                : simState.steamShroud > 0.55
+                ? 'radial-gradient(circle, rgba(251,191,36,0.85), rgba(92,45,12,0.95))'
+                : simState.iceCoverage > 0.75
+                ? 'radial-gradient(circle, rgba(224,242,254,0.92), rgba(30,58,138,0.92))'
+                : 'radial-gradient(circle, rgba(186,230,253,0.92), rgba(14,116,144,0.92))',
+          }}
+        >
+          {transitionVeil.label && (
+            <div className="px-5 py-2.5 rounded-full bg-slate-950/65 backdrop-blur-md border border-white/25 text-white text-sm font-semibold tracking-wide shadow-2xl">
+              {transitionVeil.label}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Celebratory / Status Toast */}
       {toast && (
@@ -296,21 +354,28 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-2">
               {/* Camera Switch */}
               <div className="glass-panel rounded-xl p-1 flex items-center gap-0.5">
-                {CAMERA_MODES.map((cm) => (
-                  <button
-                    key={cm.id}
-                    type="button"
-                    onClick={() => handleCameraChange(cm.id)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
-                      cameraView === cm.id
-                        ? 'bg-sky-500/25 text-sky-200 border border-sky-400/40'
-                        : 'text-slate-300 hover:text-white hover:bg-slate-800/60 border border-transparent'
-                    }`}
-                  >
-                    {cm.icon}
-                    <span className="hidden sm:inline">{cm.label}</span>
-                  </button>
-                ))}
+                {CAMERA_MODES.map((cm) => {
+                  const isActive = cameraView === cm.id;
+                  const activeClasses =
+                    cm.id === 'surface'
+                      ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/45'
+                      : 'bg-sky-500/25 text-sky-200 border border-sky-400/40';
+                  return (
+                    <button
+                      key={cm.id}
+                      type="button"
+                      onClick={() => handleCameraChange(cm.id)}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+                        isActive
+                          ? activeClasses
+                          : 'text-slate-300 hover:text-white hover:bg-slate-800/60 border border-transparent'
+                      }`}
+                    >
+                      {cm.icon}
+                      <span className="hidden sm:inline">{cm.label}</span>
+                    </button>
+                  );
+                })}
               </div>
 
               {/* Time Speed */}
@@ -452,9 +517,11 @@ export default function App() {
             <ControlDeck
               params={params}
               state={simState}
+              cameraView={cameraView}
               onChange={handleParamsChange}
               onReset={handleResetModern}
               onTriggerEclipse={handleTriggerEclipse}
+              onToggleSurface={handleToggleSurface}
             />
           </footer>
         </div>

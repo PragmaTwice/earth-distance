@@ -1,5 +1,5 @@
 import React from 'react';
-import { Moon, Mouse, RotateCcw, Sun, Eclipse } from 'lucide-react';
+import { Moon, Mouse, Mountain, Orbit, RotateCcw, Sun, Eclipse } from 'lucide-react';
 import {
   MOON_DIST_DEFAULT_KM,
   MOON_DIST_MAX_KM,
@@ -10,13 +10,16 @@ import {
   SUN_DIST_MAX_AU,
   SUN_DIST_MIN_AU,
 } from '../simulation/physics';
+import { CameraViewMode } from '../simulation/scenarios';
 
 interface ControlDeckProps {
   params: SimulationParams;
   state: SimulationState;
+  cameraView: CameraViewMode;
   onChange: (next: SimulationParams) => void;
   onReset: () => void;
   onTriggerEclipse: () => void;
+  onToggleSurface: () => void;
 }
 
 const SLIDER_MAX = 1000;
@@ -46,10 +49,13 @@ function formatMoonKm(km: number): string {
 export const ControlDeck: React.FC<ControlDeckProps> = ({
   params,
   state,
+  cameraView,
   onChange,
   onReset,
   onTriggerEclipse,
+  onToggleSurface,
 }) => {
+  const isSurface = cameraView === 'surface';
   const sunSliderVal = valueToLog(params.sunDistanceAU, SUN_DIST_MIN_AU, SUN_DIST_MAX_AU);
   const moonSliderVal = valueToLog(params.moonDistanceKm, MOON_DIST_MIN_KM, MOON_DIST_MAX_KM);
 
@@ -230,18 +236,38 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-700/40 text-[11px] text-slate-400">
         <div className="flex items-center gap-1.5">
           <Mouse className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span>左键拖动旋转视角 · 滚轮缩放 · 右键平移</span>
+          <span>
+            {isSurface
+              ? '海滨小镇视角 · 拖动环视海湾/高山/日月 · 滚轮拉远返回太空'
+              : '左键拖动旋转 · 滚轮放大靠近地球可直接降落海滨小镇'}
+          </span>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleSurface}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors cursor-pointer font-medium ${
+              isSurface
+                ? 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border-sky-400/35'
+                : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border-emerald-400/35'
+            }`}
+          >
+            {isSurface ? <Orbit className="w-3.5 h-3.5" /> : <Mountain className="w-3.5 h-3.5" />}
+            {isSurface ? '返回太空视角' : '降落海滨小镇'}
+          </button>
           <button
             type="button"
             onClick={onTriggerEclipse}
             disabled={state.rocheDisintegration > 0.65}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/12 hover:bg-amber-500/22 text-amber-200 border border-amber-400/25 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            title="将月球精准对准日地连线，实时观看月影扫过地球表面"
+            title={
+              isSurface
+                ? '将月球移至太阳正前方，在海滨小镇实时观看日全食/日环食'
+                : '将月球精准对准日地连线，实时观看月影扫过地球表面'
+            }
           >
             <Eclipse className="w-3.5 h-3.5" />
-            演示日食投影
+            {isSurface ? '观看天空日食' : '演示日食投影'}
           </button>
           <button
             type="button"

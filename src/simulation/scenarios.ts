@@ -1,6 +1,6 @@
 import { SimulationParams, SimulationState, MOON_DIST_DEFAULT_KM, SUN_DIST_DEFAULT_AU } from './physics';
 
-export type CameraViewMode = 'earth' | 'earth-moon' | 'solar';
+export type CameraViewMode = 'earth' | 'earth-moon' | 'solar' | 'surface';
 
 export interface PresetScenario {
   id: string;

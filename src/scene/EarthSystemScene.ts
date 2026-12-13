@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ROCHE_LIMIT_KM, SimulationState } from '../simulation/physics';
 import { CameraViewMode } from '../simulation/scenarios';
+import { CoastalSurfaceScene } from './CoastalSurfaceScene';
 import {
   ATMOSPHERE_FRAGMENT_SHADER,
   ATMOSPHERE_VERTEX_SHADER,
@@ -91,6 +92,7 @@ function createRadialRingGeometry(innerR: number, outerR: number, segments = 144
 interface SmoothVisualState {
   sunDistanceAU: number;
   moonDistanceKm: number;
+  surfaceTempC: number;
   iceCoverage: number;
   oceanLevel: number;
   vegetationCoverage: number;
@@ -107,6 +109,13 @@ interface SmoothVisualState {
   solarIrradianceNorm: number;
   moonOrbitPeriodDays: number;
   dayLengthHours: number;
+  sunAngularDeg: number;
+  moonAngularDeg: number;
+}
+
+export interface EarthSceneCallbacks {
+  onViewModeChange?: (mode: CameraViewMode) => void;
+  onTransitionOverlay?: (opacity: number, label: string | null) => void;
 }
 
 interface DebrisParticle {
@@ -174,11 +183,20 @@ export class EarthSystemScene {
   private ringMat: THREE.ShaderMaterial;
   private sunMat: THREE.ShaderMaterial;
 
-  // Camera transition state
+  // Camera & Space/Surface transition state
   private viewMode: CameraViewMode = 'earth';
+  private activeLayer: 'space' | 'surface' = 'space';
+  private surfaceScene: CoastalSurfaceScene;
+  private callbacks: EarthSceneCallbacks;
   private isCameraTransitioning = false;
   private camTargetPos = new THREE.Vector3(0.6, 1.6, 6.2);
   private camTargetLookAt = new THREE.Vector3(0, 0, 0);
+  private transitionStage: 'idle' | 'fade_in' | 'fade_out' = 'idle';
+  private transitionProgress = 0;
+  private pendingLayer: 'space' | 'surface' = 'space';
+  private pendingSpaceView: CameraViewMode = 'earth';
+  private transitionLabel: string | null = null;
+  private autoZoomCooldown = 0;
 
   // Reusable temp math objects (zero per-frame GC churn)
   private tmpVec3A = new THREE.Vector3();
@@ -191,12 +209,18 @@ export class EarthSystemScene {
 
   private resizeObserver: ResizeObserver;
 
-  constructor(container: HTMLElement, initialState: SimulationState) {
+  constructor(
+    container: HTMLElement,
+    initialState: SimulationState,
+    callbacks: EarthSceneCallbacks = {}
+  ) {
     this.container = container;
+    this.callbacks = callbacks;
     this.targetState = initialState;
     this.smooth = {
       sunDistanceAU: initialState.params.sunDistanceAU,
       moonDistanceKm: initialState.params.moonDistanceKm,
+      surfaceTempC: initialState.surfaceTempC,
       iceCoverage: initialState.iceCoverage,
       oceanLevel: initialState.oceanLevel,
       vegetationCoverage: initialState.vegetationCoverage,
@@ -213,6 +237,8 @@ export class EarthSystemScene {
       solarIrradianceNorm: initialState.solarIrradianceWm2 / 1361,
       moonOrbitPeriodDays: initialState.moonOrbitPeriodDays,
       dayLengthHours: initialState.dayLengthHours,
+      sunAngularDeg: initialState.sunAngularDeg,
+      moonAngularDeg: initialState.moonAngularDeg,
     };
 
     // Renderer
@@ -242,7 +268,7 @@ export class EarthSystemScene {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
-    this.controls.minDistance = 3.2;
+    this.controls.minDistance = 2.95;
     this.controls.maxDistance = 175;
     this.controls.addEventListener('start', () => {
       this.isCameraTransitioning = false;
@@ -250,6 +276,9 @@ export class EarthSystemScene {
 
     // Procedural Textures
     const textures = generatePlanetTextures();
+
+    // Ground-level Coastal Town 3D Scene (shares WebGL context & procedural Moon/Ring textures)
+    this.surfaceScene = new CoastalSurfaceScene(textures);
 
     // Deep-Space Starfield
     this.buildStarfield();
@@ -613,9 +642,12 @@ export class EarthSystemScene {
     this.showGuides = show;
   }
 
-  public setCameraView(mode: CameraViewMode): void {
-    this.viewMode = mode;
+  private applySpaceCameraTarget(mode: CameraViewMode): void {
     this.isCameraTransitioning = true;
+    this.controls.minDistance = 2.95;
+    this.controls.maxDistance = 175;
+    this.controls.maxPolarAngle = Math.PI;
+    this.controls.minPolarAngle = 0;
 
     if (mode === 'earth') {
       this.camTargetLookAt.set(0, 0, 0);
@@ -628,7 +660,6 @@ export class EarthSystemScene {
     } else if (mode === 'solar') {
       const sDist = sunVisualDistance(this.targetState.params.sunDistanceAU);
       const sunPos = SUN_DIRECTION.clone().multiplyScalar(sDist);
-      // Frame the Sun, Habitable Zone, and Earth cleanly from an elevated angled bird's-eye view
       this.camTargetLookAt.copy(sunPos).multiplyScalar(0.55);
       const elev = Math.max(44, sDist * 0.95);
       this.camTargetPos.set(
@@ -639,12 +670,79 @@ export class EarthSystemScene {
     }
   }
 
-  /** Smoothly rotates the Moon right into the Earth-Sun line to showcase a real solar eclipse! */
+  private applySurfaceCameraDefault(immediate = false): void {
+    this.controls.minDistance = 8;
+    this.controls.maxDistance = 82;
+    this.controls.minPolarAngle = 0.25;
+    this.controls.maxPolarAngle = Math.PI * 0.485;
+
+    // Scenic hillside overlook framing town, visible lighthouse headland, boats, alpine mountains, ocean bay & sky cleanly between HUD panels
+    this.camTargetLookAt.set(-2, 7.6, -24);
+    this.camTargetPos.set(17, 13.8, 37);
+    if (immediate) {
+      this.camera.position.copy(this.camTargetPos);
+      this.controls.target.copy(this.camTargetLookAt);
+      this.isCameraTransitioning = false;
+    } else {
+      this.isCameraTransitioning = true;
+    }
+  }
+
+  private beginLayerTransition(targetLayer: 'space' | 'surface', spaceMode: CameraViewMode): void {
+    if (this.activeLayer === targetLayer && this.transitionStage === 'idle') return;
+    this.pendingLayer = targetLayer;
+    this.pendingSpaceView = spaceMode;
+    this.transitionStage = 'fade_in';
+    this.transitionProgress = 0;
+    this.transitionLabel = targetLayer === 'surface' ? '正在穿越大气层 · 降落海滨小镇...' : '正在升空离开地表 · 返回太空视角...';
+    this.autoZoomCooldown = 1.4;
+
+    if (targetLayer === 'surface') {
+      // Dive camera into Earth's surface during atmospheric flash
+      this.isCameraTransitioning = true;
+      this.camTargetLookAt.set(0, 0, 0);
+      const diveDir = this.camera.position.clone().normalize();
+      if (diveDir.lengthSq() < 0.01) diveDir.set(0.2, 0.3, 1).normalize();
+      this.camTargetPos.copy(diveDir).multiplyScalar(2.25);
+    } else {
+      // Tilt camera skyward while launching out of the coastal town
+      this.isCameraTransitioning = true;
+      this.camTargetLookAt.set(0, 38, -25);
+      this.camTargetPos.set(22, 34, 42);
+    }
+  }
+
+  public setCameraView(mode: CameraViewMode): void {
+    this.viewMode = mode;
+    if (mode === 'surface') {
+      if (this.activeLayer === 'surface') {
+        this.applySurfaceCameraDefault(false);
+      } else {
+        this.beginLayerTransition('surface', 'earth');
+      }
+      return;
+    }
+
+    if (this.activeLayer === 'surface') {
+      this.beginLayerTransition('space', mode);
+    } else {
+      this.applySpaceCameraTarget(mode);
+    }
+  }
+
+  /** Smoothly aligns the Moon between Earth and Sun — works in both Space and Coastal Town views! */
   public alignSolarEclipse(): void {
-    // Compute the angle in the moonOrbitGroup XZ plane closest to SUN_DIRECTION
+    if (this.activeLayer === 'surface') {
+      this.surfaceScene.triggerEclipse();
+      // Aim coastal overlook directly at the centered eclipsed Sun above the ocean bay & lighthouse!
+      this.isCameraTransitioning = true;
+      this.camTargetLookAt.set(2, 13.5, -42);
+      this.camTargetPos.set(16, 12.2, 36);
+      return;
+    }
+
     const targetAngle = Math.atan2(SUN_DIRECTION.z, SUN_DIRECTION.x);
     this.targetEclipseAngle = targetAngle;
-    // Frame the sunlit face of Earth so the umbra shadow is front-and-center!
     this.viewMode = 'earth';
     this.isCameraTransitioning = true;
     this.camTargetLookAt.set(0, 0, 0);
@@ -662,13 +760,14 @@ export class EarthSystemScene {
   private animate = (): void => {
     this.rafId = requestAnimationFrame(this.animate);
     const dt = Math.min(this.clock.getDelta(), 0.05);
-    const step = 1 - Math.exp(-dt * 5.2); // Crisp yet silky ~0.35s easing
+    const step = 1 - Math.exp(-dt * 7.0); // Snappy, silky ~0.25s visual easing
 
     // Smoothly interpolate visual state
     const t = this.targetState;
     const s = this.smooth;
     s.sunDistanceAU = THREE.MathUtils.lerp(s.sunDistanceAU, t.params.sunDistanceAU, step);
     s.moonDistanceKm = THREE.MathUtils.lerp(s.moonDistanceKm, t.params.moonDistanceKm, step);
+    s.surfaceTempC = THREE.MathUtils.lerp(s.surfaceTempC, t.surfaceTempC, step);
     s.iceCoverage = THREE.MathUtils.lerp(s.iceCoverage, t.iceCoverage, step);
     s.oceanLevel = THREE.MathUtils.lerp(s.oceanLevel, t.oceanLevel, step);
     s.vegetationCoverage = THREE.MathUtils.lerp(s.vegetationCoverage, t.vegetationCoverage, step);
@@ -685,8 +784,57 @@ export class EarthSystemScene {
     s.solarIrradianceNorm = THREE.MathUtils.lerp(s.solarIrradianceNorm, t.solarIrradianceWm2 / 1361, step);
     s.moonOrbitPeriodDays = THREE.MathUtils.lerp(s.moonOrbitPeriodDays, t.moonOrbitPeriodDays, step);
     s.dayLengthHours = THREE.MathUtils.lerp(s.dayLengthHours, t.dayLengthHours, step);
+    s.sunAngularDeg = THREE.MathUtils.lerp(s.sunAngularDeg, t.sunAngularDeg, step);
+    s.moonAngularDeg = THREE.MathUtils.lerp(s.moonAngularDeg, t.moonAngularDeg, step);
 
     this.simTime += dt * this.timeScale;
+    if (this.autoZoomCooldown > 0) {
+      this.autoZoomCooldown = Math.max(0, this.autoZoomCooldown - dt);
+    }
+
+    // Handle Space <-> Surface atmospheric dive fade transition
+    if (this.transitionStage === 'fade_in') {
+      this.transitionProgress = Math.min(1, this.transitionProgress + dt * 2.8);
+      this.callbacks.onTransitionOverlay?.(this.transitionProgress, this.transitionLabel);
+      if (this.transitionProgress >= 1) {
+        this.activeLayer = this.pendingLayer;
+        if (this.activeLayer === 'surface') {
+          this.applySurfaceCameraDefault(true);
+        } else {
+          this.applySpaceCameraTarget(this.pendingSpaceView);
+          // Place camera slightly closer than target so it gracefully glides outward on emergence
+          this.camera.position.copy(this.camTargetPos).multiplyScalar(0.75);
+          this.controls.target.copy(this.camTargetLookAt);
+        }
+        this.transitionStage = 'fade_out';
+        this.transitionProgress = 1;
+      }
+    } else if (this.transitionStage === 'fade_out') {
+      this.transitionProgress = Math.max(0, this.transitionProgress - dt * 2.5);
+      this.callbacks.onTransitionOverlay?.(
+        this.transitionProgress,
+        this.transitionProgress > 0.15 ? this.transitionLabel : null
+      );
+      if (this.transitionProgress <= 0) {
+        this.transitionStage = 'idle';
+        this.transitionLabel = null;
+        this.callbacks.onTransitionOverlay?.(0, null);
+      }
+    }
+
+    // Natural scroll-wheel zoom-in to land on Earth, or zoom-out from Surface back to Space!
+    if (this.transitionStage === 'idle' && !this.isCameraTransitioning && this.autoZoomCooldown <= 0) {
+      const camDist = this.camera.position.distanceTo(this.controls.target);
+      if (this.activeLayer === 'space' && this.viewMode === 'earth' && camDist < 3.12) {
+        this.viewMode = 'surface';
+        this.beginLayerTransition('surface', 'earth');
+        this.callbacks.onViewModeChange?.('surface');
+      } else if (this.activeLayer === 'surface' && camDist > 78.5) {
+        this.viewMode = 'earth';
+        this.beginLayerTransition('space', 'earth');
+        this.callbacks.onViewModeChange?.('earth');
+      }
+    }
 
     // --- 1. Earth Rotation & Chaotic Axial Wobble ---
     const spinRate = 0.14 * (24 / Math.max(6, s.dayLengthHours));
@@ -917,13 +1065,44 @@ export class EarthSystemScene {
     }
 
     this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+
+    if (this.activeLayer === 'surface') {
+      const interpolatedState: SimulationState = {
+        ...t,
+        params: {
+          sunDistanceAU: s.sunDistanceAU,
+          moonDistanceKm: s.moonDistanceKm,
+        },
+        surfaceTempC: s.surfaceTempC,
+        solarIrradianceWm2: s.solarIrradianceNorm * 1361,
+        iceCoverage: s.iceCoverage,
+        oceanLevel: s.oceanLevel,
+        vegetationCoverage: s.vegetationCoverage,
+        desertFraction: s.desertFraction,
+        volcanicActivity: s.volcanicActivity,
+        magmaCoverage: s.magmaCoverage,
+        tidalBulgeVisual: s.tidalBulgeVisual,
+        cityLightsIntensity: s.cityLightsIntensity,
+        cloudCoverage: s.cloudCoverage,
+        steamShroud: s.steamShroud,
+        atmosphereStripping: s.atmosphereStripping,
+        rocheDisintegration: s.rocheDisintegration,
+        axialChaos: s.axialChaos,
+        sunAngularDeg: s.sunAngularDeg,
+        moonAngularDeg: s.moonAngularDeg,
+      };
+      this.surfaceScene.update(dt * Math.max(0.25, Math.min(this.timeScale, 4.0)), this.simTime, interpolatedState);
+      this.renderer.render(this.surfaceScene.scene, this.camera);
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   };
 
   public dispose(): void {
     cancelAnimationFrame(this.rafId);
     this.resizeObserver.disconnect();
     this.controls.dispose();
+    this.surfaceScene.dispose();
     this.scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.Line) {
         obj.geometry.dispose();

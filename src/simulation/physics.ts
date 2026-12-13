@@ -126,8 +126,8 @@ export function computeSimulationState(rawParams: SimulationParams): SimulationS
   const rocheDisintegration = smoothstep(20500, 15500, moonDistanceKm);
 
   // 4. Tidal Forces (Inverse-Cube Law)
-  // Once the Moon disperses into an axisymmetric ring, coherent directional tides fade strongly
-  const intactMassFactor = 1 - rocheDisintegration * 0.92;
+  // Once the Moon disperses into an axisymmetric ring, coherent directional lunar tides vanish completely
+  const intactMassFactor = Math.pow(1 - rocheDisintegration, 3.5);
   const lunarTideRatio = Math.pow(MOON_DIST_DEFAULT_KM / moonDistanceKm, 3) * intactMassFactor;
   const solarTideRatio = Math.pow(1.0 / sunDistanceAU, 3);
 
